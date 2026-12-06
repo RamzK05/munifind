@@ -94,4 +94,34 @@ void main() {
       controller.dispose();
     },
   );
+
+  test('office contacts are optional, searchable, editable, and audited', () {
+    final controller = MuniFindController();
+    final office = controller.offices.first;
+
+    expect(office.phone, isNull);
+    expect(office.email, isNull);
+    expect(
+      controller.updateOffice(
+        office: office,
+        location: 'Updated sample location',
+        hours: 'Sample hours',
+        phone: '  ',
+        email: '  info@example.test  ',
+      ),
+      isTrue,
+    );
+    expect(office.location, 'Updated sample location');
+    expect(office.phone, isNull);
+    expect(office.email, 'info@example.test');
+    expect(controller.visibleOffices, contains(office));
+
+    controller.setOfficeSearchQuery('info@example.test');
+    expect(controller.visibleOffices, [office]);
+    controller.setOfficeSearchQuery('no matching office');
+    expect(controller.visibleOffices, isEmpty);
+    expect(controller.activity.first.title, 'Municipal office updated');
+
+    controller.dispose();
+  });
 }

@@ -44,6 +44,7 @@ class MuniFindHome extends StatefulWidget {
 class _MuniFindHomeState extends State<MuniFindHome> {
   late final MuniFindController _controller;
   final _searchController = TextEditingController();
+  final _officeSearchController = TextEditingController();
   final _concernController = TextEditingController();
 
   UserRole get _role => _controller.role;
@@ -70,6 +71,7 @@ class _MuniFindHomeState extends State<MuniFindHome> {
   void dispose() {
     _controller.dispose();
     _searchController.dispose();
+    _officeSearchController.dispose();
     _concernController.dispose();
     super.dispose();
   }
@@ -88,6 +90,12 @@ class _MuniFindHomeState extends State<MuniFindHome> {
           icon: Icon(Icons.grid_view_outlined),
           selectedIcon: Icon(Icons.grid_view_rounded),
           label: 'Services',
+        ),
+        NavigationDestination(
+          key: Key('nav-offices'),
+          icon: Icon(Icons.account_balance_outlined),
+          selectedIcon: Icon(Icons.account_balance_rounded),
+          label: 'Offices',
         ),
         NavigationDestination(
           key: Key('nav-directions'),
@@ -137,6 +145,7 @@ class _MuniFindHomeState extends State<MuniFindHome> {
           label: 'Users',
         ),
         NavigationDestination(
+          key: Key('admin-nav-offices'),
           icon: Icon(Icons.account_balance_outlined),
           selectedIcon: Icon(Icons.account_balance_rounded),
           label: 'Offices',
@@ -185,89 +194,132 @@ class _MuniFindHomeState extends State<MuniFindHome> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => DraggableScrollableSheet(
-        initialChildSize: 0.72,
-        minChildSize: 0.5,
-        maxChildSize: 0.92,
-        expand: false,
-        builder: (context, scrollController) => Container(
-          decoration: BoxDecoration(
-            color: _surfaceColor(context),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-          ),
-          child: ListView(
-            controller: scrollController,
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-            children: [
-              Center(
-                child: Container(
-                  width: 42,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDCE3E9),
-                    borderRadius: BorderRadius.circular(4),
+      builder: (context) => ListenableBuilder(
+        listenable: _controller,
+        builder: (context, _) {
+          final checkedCount = service.requirements
+              .where(
+                (item) => _controller.isRequirementChecked(service.id, item),
+              )
+              .length;
+          return DraggableScrollableSheet(
+            initialChildSize: 0.72,
+            minChildSize: 0.5,
+            maxChildSize: 0.92,
+            expand: false,
+            builder: (context, scrollController) => Material(
+              color: _surfaceColor(context),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+              clipBehavior: Clip.antiAlias,
+              child: ListView(
+                controller: scrollController,
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+                children: [
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDCE3E9),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 24),
+                  _ServiceIcon(service: service, size: 58),
+                  const SizedBox(height: 16),
+                  Text(
+                    service.name,
+                    style: Theme.of(context).textTheme.headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    service.description,
+                    style: TextStyle(color: _mutedColor(context), height: 1.5),
+                  ),
+                  const SizedBox(height: 22),
+                  _sectionTitle(context, 'What you may need'),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      '$checkedCount of ${service.requirements.length} items checked',
+                      key: Key('requirements-progress-${service.id}'),
+                      style: TextStyle(
+                        color: _mutedColor(context),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  ...service.requirements.asMap().entries.map(
+                    (entry) => CheckboxListTile(
+                      key: Key('requirement-check-${service.id}-${entry.key}'),
+                      value: _controller.isRequirementChecked(
+                        service.id,
+                        entry.value,
+                      ),
+                      onChanged: (_) => _controller.toggleRequirement(
+                        service.id,
+                        entry.value,
+                      ),
+                      title: Text(entry.value),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _sectionTitle(context, 'How it works'),
+                  ...service.procedure.asMap().entries.map(
+                    (entry) =>
+                        _numberedStep(context, entry.key + 1, entry.value),
+                  ),
+                  const SizedBox(height: 18),
+                  _InfoLine(
+                    icon: Icons.apartment_outlined,
+                    label: service.office,
+                  ),
+                  const SizedBox(height: 10),
+                  _InfoLine(
+                    icon: Icons.location_on_outlined,
+                    label: service.location,
+                  ),
+                  const SizedBox(height: 10),
+                  _InfoLine(
+                    icon: Icons.schedule_outlined,
+                    label: service.hours,
+                  ),
+                  const SizedBox(height: 10),
+                  _InfoLine(
+                    icon: Icons.payments_outlined,
+                    label: 'Sample fee: ${service.fee}',
+                  ),
+                  const SizedBox(height: 10),
+                  _InfoLine(
+                    icon: Icons.hourglass_bottom_rounded,
+                    label: 'Sample processing time: ${service.processingTime}',
+                  ),
+                  if (service.announcement != null) ...[
+                    const SizedBox(height: 14),
+                    _NoticeBanner(message: service.announcement!),
+                  ],
+                  const SizedBox(height: 14),
+                  const _PrototypeDisclaimer(),
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _controller.prepareServiceQuestion(service);
+                      _concernController.text = _lastConcern;
+                    },
+                    icon: const Icon(Icons.chat_outlined),
+                    label: const Text('Ask about this service'),
+                  ),
+                ],
               ),
-              const SizedBox(height: 24),
-              _ServiceIcon(service: service, size: 58),
-              const SizedBox(height: 16),
-              Text(
-                service.name,
-                style: Theme.of(context).textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                service.description,
-                style: TextStyle(color: _mutedColor(context), height: 1.5),
-              ),
-              const SizedBox(height: 22),
-              _sectionTitle(context, 'What you may need'),
-              ...service.requirements.map((item) => _bullet(context, item)),
-              const SizedBox(height: 16),
-              _sectionTitle(context, 'How it works'),
-              ...service.procedure.asMap().entries.map(
-                (entry) => _numberedStep(context, entry.key + 1, entry.value),
-              ),
-              const SizedBox(height: 18),
-              _InfoLine(icon: Icons.apartment_outlined, label: service.office),
-              const SizedBox(height: 10),
-              _InfoLine(
-                icon: Icons.location_on_outlined,
-                label: service.location,
-              ),
-              const SizedBox(height: 10),
-              _InfoLine(icon: Icons.schedule_outlined, label: service.hours),
-              const SizedBox(height: 10),
-              _InfoLine(
-                icon: Icons.payments_outlined,
-                label: 'Sample fee: ${service.fee}',
-              ),
-              const SizedBox(height: 10),
-              _InfoLine(
-                icon: Icons.hourglass_bottom_rounded,
-                label: 'Sample processing time: ${service.processingTime}',
-              ),
-              if (service.announcement != null) ...[
-                const SizedBox(height: 14),
-                _NoticeBanner(message: service.announcement!),
-              ],
-              const SizedBox(height: 14),
-              _PrototypeDisclaimer(),
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: () {
-                  Navigator.pop(context);
-                  _controller.prepareServiceQuestion(service);
-                  _concernController.text = _lastConcern;
-                },
-                icon: const Icon(Icons.chat_outlined),
-                label: const Text('Ask about this service'),
-              ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -513,62 +565,68 @@ class _MuniFindHomeState extends State<MuniFindHome> {
   }
 
   void _addOffice() {
-    final name = TextEditingController();
-    final location = TextEditingController(text: cabadbaranGovernmentCenter);
-    final hours = TextEditingController(
-      text: 'Sample only: weekdays, 8:00 AM–5:00 PM',
-    );
     showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Add municipal office'),
-        content: SizedBox(
-          width: 420,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: name,
-                decoration: const InputDecoration(labelText: 'Office name'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: location,
-                decoration: const InputDecoration(labelText: 'Location'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: hours,
-                decoration: const InputDecoration(labelText: 'Sample hours'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
+      builder: (_) => _OfficeEditorDialog(
+        initialLocation: cabadbaranGovernmentCenter,
+        initialHours: 'Sample only: weekdays, 8:00 AM–5:00 PM',
+        onSave:
+            ({
+              required name,
+              required location,
+              required hours,
+              required phone,
+              required email,
+            }) {
               final added = _controller.addOffice(
-                name: name.text,
-                location: location.text,
-                hours: hours.text,
+                name: name,
+                location: location,
+                hours: hours,
+                phone: phone,
+                email: email,
               );
-              if (!added) return;
-              Navigator.pop(dialogContext);
+              if (!added) {
+                _showSnack('Enter an office name and location.');
+                return false;
+              }
               _showSnack('Office added to the prototype.');
+              return true;
             },
-            child: const Text('Add office'),
-          ),
-        ],
       ),
-    ).then((_) {
-      name.dispose();
-      location.dispose();
-      hours.dispose();
-    });
+    );
+  }
+
+  void _editOffice(MunicipalOffice office) {
+    showDialog<void>(
+      context: context,
+      builder: (_) => _OfficeEditorDialog(
+        office: office,
+        initialLocation: office.location,
+        initialHours: office.hours,
+        onSave:
+            ({
+              required name,
+              required location,
+              required hours,
+              required phone,
+              required email,
+            }) {
+              final saved = _controller.updateOffice(
+                office: office,
+                location: location,
+                hours: hours,
+                phone: phone,
+                email: email,
+              );
+              if (!saved) {
+                _showSnack('Office location is required.');
+                return false;
+              }
+              _showSnack('Office details updated.');
+              return true;
+            },
+      ),
+    );
   }
 
   void _addCategory() {
@@ -854,8 +912,9 @@ class _MuniFindHomeState extends State<MuniFindHome> {
       UserRole.resident => switch (_selectedTab) {
         0 => _residentHome(),
         1 => _residentServices(),
-        2 => _residentDirections(),
-        3 => _residentAsk(),
+        2 => _residentOffices(),
+        3 => _residentDirections(),
+        4 => _residentAsk(),
         _ => _residentUpdates(),
       },
       UserRole.staff => switch (_selectedTab) {
@@ -870,5 +929,137 @@ class _MuniFindHomeState extends State<MuniFindHome> {
         _ => _adminActivity(),
       },
     };
+  }
+}
+
+class _OfficeEditorDialog extends StatefulWidget {
+  const _OfficeEditorDialog({
+    this.office,
+    required this.initialLocation,
+    required this.initialHours,
+    required this.onSave,
+  });
+
+  final MunicipalOffice? office;
+  final String initialLocation;
+  final String initialHours;
+  final bool Function({
+    required String name,
+    required String location,
+    required String hours,
+    required String phone,
+    required String email,
+  })
+  onSave;
+
+  @override
+  State<_OfficeEditorDialog> createState() => _OfficeEditorDialogState();
+}
+
+class _OfficeEditorDialogState extends State<_OfficeEditorDialog> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _locationController;
+  late final TextEditingController _hoursController;
+  late final TextEditingController _phoneController;
+  late final TextEditingController _emailController;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.office?.name ?? '');
+    _locationController = TextEditingController(text: widget.initialLocation);
+    _hoursController = TextEditingController(text: widget.initialHours);
+    _phoneController = TextEditingController(text: widget.office?.phone ?? '');
+    _emailController = TextEditingController(text: widget.office?.email ?? '');
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _locationController.dispose();
+    _hoursController.dispose();
+    _phoneController.dispose();
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final editing = widget.office != null;
+    return AlertDialog(
+      title: Text(editing ? 'Edit municipal office' : 'Add municipal office'),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (editing) ...[
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    widget.office!.name,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ] else ...[
+                TextField(
+                  controller: _nameController,
+                  decoration: const InputDecoration(labelText: 'Office name'),
+                ),
+                const SizedBox(height: 10),
+              ],
+              TextField(
+                controller: _locationController,
+                decoration: const InputDecoration(labelText: 'Location'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _hoursController,
+                decoration: const InputDecoration(labelText: 'Sample hours'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                key: const Key('office-phone-input'),
+                controller: _phoneController,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'Phone (optional)',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                key: const Key('office-email-input'),
+                controller: _emailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Email (optional)',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final saved = widget.onSave(
+              name: _nameController.text,
+              location: _locationController.text,
+              hours: _hoursController.text,
+              phone: _phoneController.text,
+              email: _emailController.text,
+            );
+            if (saved) Navigator.pop(context);
+          },
+          child: Text(editing ? 'Save changes' : 'Add office'),
+        ),
+      ],
+    );
   }
 }

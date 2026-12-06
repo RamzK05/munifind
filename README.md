@@ -1,17 +1,33 @@
-# munifind
+# MuniFind: Municipal Service Finder
 
-A new Flutter project.
+MuniFind is a Flutter prototype for helping Cabadbaran City residents find
+municipal services, office information, and sample directions.
 
-## Getting Started
+## Features
 
-This project is a starting point for a Flutter application.
+- Browse and search municipal services, requirements, and procedures.
+- Browse municipal offices and search their sample locations and hours.
+- View office phone and email when an administrator has entered them; missing
+  contacts are explicitly shown as not provided.
+- Use sample directions, submit service inquiries, and switch between resident,
+  staff, and administrator views.
+- Adapt the interface to mobile, tablet, and desktop layouts, with light and
+  dark themes.
 
-A few resources to get you started if this is your first Flutter project:
+## Prototype data
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+Office locations and hours are sample information and must be verified before
+use. Contact details are not invented; administrators can add or edit optional
+phone and email fields in the Offices section. These contacts are not verified
+by the app and should be confirmed before use. All prototype changes are kept
+in memory and reset when the app restarts. The app does not currently use a
+database or persist administrator edits.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Run and test
+
+```shell
+flutter pub get
+flutter run
+flutter test
+flutter build web
+```

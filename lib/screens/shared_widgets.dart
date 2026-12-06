@@ -210,26 +210,6 @@ Widget _sectionTitle(BuildContext context, String title) {
   );
 }
 
-Widget _bullet(BuildContext context, String text) {
-  return Padding(
-    padding: const EdgeInsets.only(top: 10),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(Icons.check_circle_outline, size: 18, color: _brandColor(context)),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            text,
-            style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(height: 1.4),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
 Widget _numberedStep(BuildContext context, int number, String text) {
   return Padding(
     padding: const EdgeInsets.only(top: 10),

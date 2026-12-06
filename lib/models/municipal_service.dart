@@ -44,12 +44,16 @@ class MunicipalOffice {
     required this.name,
     required this.location,
     required this.hours,
+    this.phone,
+    this.email,
   });
 
   final String id;
   final String name;
   String location;
   String hours;
+  String? phone;
+  String? email;
 }
 
 class MuniAnnouncement {

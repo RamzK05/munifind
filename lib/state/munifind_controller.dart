@@ -24,10 +24,12 @@ class MuniFindController extends ChangeNotifier {
   final List<UserAccount> users;
   final List<AuditEntry> activity;
   final Set<String> _customCategories = {};
+  final Map<String, Set<String>> _checkedRequirements = {};
 
   UserRole role = UserRole.resident;
   int selectedTab = 0;
   String searchQuery = '';
+  String officeSearchQuery = '';
   String selectedCategory = 'All';
   String? selectedDirectionsOfficeId;
   String currentConcern = '';
@@ -59,6 +61,17 @@ class MuniFindController extends ChangeNotifier {
     }).toList();
   }
 
+  List<MunicipalOffice> get visibleOffices {
+    final normalizedQuery = officeSearchQuery.trim().toLowerCase();
+    return offices.where((office) {
+      return normalizedQuery.isEmpty ||
+          office.name.toLowerCase().contains(normalizedQuery) ||
+          office.location.toLowerCase().contains(normalizedQuery) ||
+          (office.phone?.toLowerCase().contains(normalizedQuery) ?? false) ||
+          (office.email?.toLowerCase().contains(normalizedQuery) ?? false);
+    }).toList();
+  }
+
   int get openInquiryCount =>
       inquiries.where((inquiry) => inquiry.status != 'Answered').length;
 
@@ -78,8 +91,25 @@ class MuniFindController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setOfficeSearchQuery(String value) {
+    officeSearchQuery = value;
+    notifyListeners();
+  }
+
   void setCategory(String value) {
     selectedCategory = value;
+    notifyListeners();
+  }
+
+  bool isRequirementChecked(String serviceId, String requirement) =>
+      _checkedRequirements[serviceId]?.contains(requirement) ?? false;
+
+  void toggleRequirement(String serviceId, String requirement) {
+    final checkedItems = _checkedRequirements.putIfAbsent(serviceId, () => {});
+    if (!checkedItems.add(requirement)) {
+      checkedItems.remove(requirement);
+    }
+    if (checkedItems.isEmpty) _checkedRequirements.remove(serviceId);
     notifyListeners();
   }
 
@@ -229,6 +259,8 @@ class MuniFindController extends ChangeNotifier {
     required String name,
     required String location,
     required String hours,
+    String? phone,
+    String? email,
   }) {
     if (name.trim().isEmpty || location.trim().isEmpty) return false;
     offices.add(
@@ -237,9 +269,29 @@ class MuniFindController extends ChangeNotifier {
         name: name.trim(),
         location: location.trim(),
         hours: hours.trim().isEmpty ? 'Hours to be confirmed' : hours.trim(),
+        phone: _optionalValue(phone),
+        email: _optionalValue(email),
       ),
     );
     _recordActivity('Municipal office added', name.trim());
+    notifyListeners();
+    return true;
+  }
+
+  bool updateOffice({
+    required MunicipalOffice office,
+    required String location,
+    required String hours,
+    String? phone,
+    String? email,
+  }) {
+    if (location.trim().isEmpty) return false;
+    office
+      ..location = location.trim()
+      ..hours = hours.trim().isEmpty ? 'Hours to be confirmed' : hours.trim()
+      ..phone = _optionalValue(phone)
+      ..email = _optionalValue(email);
+    _recordActivity('Municipal office updated', office.name);
     notifyListeners();
     return true;
   }
@@ -258,6 +310,11 @@ class MuniFindController extends ChangeNotifier {
       0,
       AuditEntry(title: title, detail: detail, time: 'Just now'),
     );
+  }
+
+  String? _optionalValue(String? value) {
+    final trimmed = value?.trim() ?? '';
+    return trimmed.isEmpty ? null : trimmed;
   }
 
   List<String> _splitLines(String value) => value

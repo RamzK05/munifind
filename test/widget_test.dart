@@ -60,6 +60,105 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('resident can check and retain service checklist items', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MuniFindApp());
+
+    await tester.tap(find.byKey(const Key('nav-services')));
+    await tester.pumpAndSettle();
+    final service = find.text('Birth certificate and registration').first;
+    await tester.ensureVisible(service);
+    await tester.tap(service);
+    await tester.pumpAndSettle();
+
+    final requirement = find.byKey(
+      const Key('requirement-check-lcr-birth-record-0'),
+    );
+    await tester.ensureVisible(requirement);
+    expect(tester.widget<CheckboxListTile>(requirement).value, isFalse);
+    await tester.tap(requirement);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(requirement).value, isTrue);
+
+    Navigator.of(tester.element(requirement)).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Birth certificate and registration').first);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<CheckboxListTile>(requirement).value, isTrue);
+  });
+
+  testWidgets('resident can find an office and open its sample directions', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MuniFindApp());
+
+    await tester.tap(find.byKey(const Key('nav-offices')));
+    await tester.pumpAndSettle();
+    expect(find.text('Municipal offices'), findsOneWidget);
+    expect(find.text('Phone contact not provided'), findsWidgets);
+    expect(find.text('Email contact not provided'), findsWidgets);
+
+    await tester.enterText(
+      find.byKey(const Key('office-directory-search')),
+      'Office of the City Treasurer',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Office of the City Treasurer'), findsWidgets);
+    expect(
+      find.text('Office of the Local Civil Registrar (LCR)'),
+      findsNothing,
+    );
+
+    final directionsButton = find.byKey(
+      const Key('office-directions-treasurer'),
+    );
+    await tester.ensureVisible(directionsButton);
+    await tester.tap(directionsButton);
+    await tester.pumpAndSettle();
+    expect(find.text('How to Get Assistance'), findsOneWidget);
+    expect(find.text('Office of the City Treasurer'), findsWidgets);
+  });
+
+  testWidgets('administrator can edit office contacts for residents', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MuniFindApp());
+
+    await tester.tap(find.byTooltip('Switch user role'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('System admin'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('admin-nav-offices')));
+    await tester.pumpAndSettle();
+
+    final editOffice = find.byKey(const Key('edit-office-lcr'));
+    await tester.ensureVisible(editOffice);
+    await tester.tap(editOffice);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('office-phone-input')),
+      '555-0101',
+    );
+    await tester.enterText(
+      find.byKey(const Key('office-email-input')),
+      'lcr@example.test',
+    );
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Switch user role'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Resident'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('nav-offices')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Phone: 555-0101'), findsOneWidget);
+    expect(find.text('Email: lcr@example.test'), findsOneWidget);
+  });
+
   testWidgets('resident can submit a Cabadbaran service inquiry', (
     WidgetTester tester,
   ) async {

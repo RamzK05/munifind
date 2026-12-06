@@ -568,7 +568,7 @@ extension _SharedPages on _MuniFindHomeState {
     );
   }
 
-  Widget _officeCard(MunicipalOffice office) {
+  Widget _officeCard(MunicipalOffice office, {VoidCallback? onEdit}) {
     final serviceCount = _services
         .where((service) => service.office == office.name)
         .length;
@@ -619,7 +619,15 @@ extension _SharedPages on _MuniFindHomeState {
               ],
             ),
           ),
-          Icon(Icons.chevron_right_rounded, color: _mutedColor(context)),
+          if (onEdit != null)
+            IconButton(
+              key: Key('edit-office-${office.id}'),
+              tooltip: 'Edit office details',
+              onPressed: onEdit,
+              icon: const Icon(Icons.edit_outlined),
+            )
+          else
+            Icon(Icons.chevron_right_rounded, color: _mutedColor(context)),
         ],
       ),
     );

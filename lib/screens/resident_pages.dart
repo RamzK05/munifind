@@ -64,7 +64,7 @@ extension _ResidentPages on _MuniFindHomeState {
               child: _announcementCard(announcement),
             ),
           ),
-          _PrototypeDisclaimer(),
+          const _PrototypeDisclaimer(),
         ],
       ),
     );
@@ -183,7 +183,7 @@ extension _ResidentPages on _MuniFindHomeState {
                 const SizedBox(height: 14),
                 InkWell(
                   key: const Key('open-concern-matcher'),
-                  onTap: () => _refresh(() => _selectedTab = 3),
+                  onTap: () => _refresh(() => _selectedTab = 4),
                   borderRadius: BorderRadius.circular(12),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
@@ -380,6 +380,131 @@ extension _ResidentPages on _MuniFindHomeState {
                 child: _serviceCard(service),
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _residentOffices() {
+    final offices = _controller.visibleOffices;
+    return _page(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _pageHeading(
+            'Municipal offices',
+            'Find office locations, hours, and available contact details.',
+          ),
+          const SizedBox(height: 16),
+          const _NoticeBanner(
+            message: 'Locations and hours are sample information. Administrator-entered contact details should be verified before use.',
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            key: const Key('office-directory-search'),
+            controller: _officeSearchController,
+            onChanged: _controller.setOfficeSearchQuery,
+            decoration: const InputDecoration(
+              hintText: 'Search offices or contact details',
+              prefixIcon: Icon(Icons.search_rounded),
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (offices.isEmpty)
+            _emptyState(
+              Icons.search_off_rounded,
+              'No offices found',
+              'Try another office name, location, or contact detail.',
+            )
+          else
+            ...offices.map(
+              (office) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _officeDirectoryCard(office),
+              ),
+            ),
+          _PrototypeDisclaimer(),
+        ],
+      ),
+    );
+  }
+
+  Widget _officeDirectoryCard(MunicipalOffice office) {
+    final serviceCount = _services
+        .where((service) => service.office == office.name)
+        .length;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _surfaceColor(context),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _borderColor(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: _brandColor(context).withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(
+                  Icons.account_balance_outlined,
+                  color: _brandColor(context),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  office.name,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              _Tag(
+                label: '$serviceCount services',
+                color: _brandColor(context),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _InfoLine(icon: Icons.location_on_outlined, label: office.location),
+          const SizedBox(height: 7),
+          _InfoLine(icon: Icons.schedule_outlined, label: office.hours),
+          const SizedBox(height: 7),
+          _InfoLine(
+            icon: Icons.call_outlined,
+            label: office.phone == null
+                ? 'Phone contact not provided'
+                : 'Phone: ${office.phone}',
+          ),
+          const SizedBox(height: 7),
+          _InfoLine(
+            icon: Icons.email_outlined,
+            label: office.email == null
+                ? 'Email contact not provided'
+                : 'Email: ${office.email}',
+          ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton.icon(
+              key: Key('office-directions-${office.id}'),
+              onPressed: () {
+                _controller.selectDirectionsOffice(office.id);
+                _controller.selectTab(3);
+              },
+              icon: const Icon(Icons.directions_outlined, size: 17),
+              label: const Text('View sample directions'),
+            ),
+          ),
         ],
       ),
     );

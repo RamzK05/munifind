@@ -130,7 +130,7 @@ extension _AdminPages on _MuniFindHomeState {
           ..._controller.offices.map(
             (office) => Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: _officeCard(office),
+              child: _officeCard(office, onEdit: () => _editOffice(office)),
             ),
           ),
           const SizedBox(height: 22),
