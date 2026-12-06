@@ -1,0 +1,874 @@
+import 'package:flutter/material.dart';
+
+import '../data/mock_data.dart';
+import '../models/municipal_service.dart';
+import '../models/resident_inquiry.dart';
+import '../models/user_role.dart';
+import '../state/munifind_controller.dart';
+import '../theme/munifind_theme.dart';
+import '../widgets/office_directions_map.dart';
+
+part 'resident_pages.dart';
+part 'staff_pages.dart';
+part 'admin_pages.dart';
+part 'shared_pages.dart';
+part 'shared_widgets.dart';
+
+const _navy = MuniPalette.navy;
+
+Color _brandColor(BuildContext context) =>
+    Theme.of(context).colorScheme.primary;
+Color _inkColor(BuildContext context) =>
+    Theme.of(context).colorScheme.onSurface;
+Color _mutedColor(BuildContext context) =>
+    Theme.of(context).colorScheme.onSurfaceVariant;
+Color _surfaceColor(BuildContext context) =>
+    Theme.of(context).colorScheme.surface;
+Color _borderColor(BuildContext context) =>
+    Theme.of(context).colorScheme.outlineVariant;
+
+class MuniFindHome extends StatefulWidget {
+  const MuniFindHome({
+    required this.isDarkMode,
+    required this.onThemeToggle,
+    super.key,
+  });
+
+  final bool isDarkMode;
+  final VoidCallback onThemeToggle;
+
+  @override
+  State<MuniFindHome> createState() => _MuniFindHomeState();
+}
+
+class _MuniFindHomeState extends State<MuniFindHome> {
+  late final MuniFindController _controller;
+  final _searchController = TextEditingController();
+  final _concernController = TextEditingController();
+
+  UserRole get _role => _controller.role;
+  int get _selectedTab => _controller.selectedTab;
+  set _selectedTab(int value) => _controller.selectTab(value);
+  set _search(String value) => _controller.setSearchQuery(value);
+  String get _category => _controller.selectedCategory;
+  set _category(String value) => _controller.setCategory(value);
+  List<MunicipalService> get _services => _controller.services;
+  List<ResidentInquiry> get _inquiries => _controller.inquiries;
+  List<MunicipalService> get _matches =>
+      _controller.concernMatches.map((match) => match.service).toList();
+  String get _lastConcern => _controller.currentConcern;
+  List<String> get _categories => _controller.categories;
+  List<MunicipalService> get _visibleServices => _controller.visibleServices;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = MuniFindController();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _searchController.dispose();
+    _concernController.dispose();
+    super.dispose();
+  }
+
+  List<NavigationDestination> get _destinations {
+    return switch (_role) {
+      UserRole.resident => const [
+        NavigationDestination(
+          key: Key('nav-home'),
+          icon: Icon(Icons.home_outlined),
+          selectedIcon: Icon(Icons.home_rounded),
+          label: 'Home',
+        ),
+        NavigationDestination(
+          key: Key('nav-services'),
+          icon: Icon(Icons.grid_view_outlined),
+          selectedIcon: Icon(Icons.grid_view_rounded),
+          label: 'Services',
+        ),
+        NavigationDestination(
+          key: Key('nav-directions'),
+          icon: Icon(Icons.directions_outlined),
+          selectedIcon: Icon(Icons.directions_rounded),
+          label: 'Directions',
+        ),
+        NavigationDestination(
+          key: Key('nav-ask'),
+          icon: Icon(Icons.chat_bubble_outline),
+          selectedIcon: Icon(Icons.chat_bubble_rounded),
+          label: 'Ask Muni',
+        ),
+        NavigationDestination(
+          key: Key('nav-updates'),
+          icon: Icon(Icons.notifications_none_rounded),
+          selectedIcon: Icon(Icons.notifications_rounded),
+          label: 'Updates',
+        ),
+      ],
+      UserRole.staff => const [
+        NavigationDestination(
+          icon: Icon(Icons.space_dashboard_outlined),
+          selectedIcon: Icon(Icons.space_dashboard_rounded),
+          label: 'Overview',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.mark_email_unread_outlined),
+          selectedIcon: Icon(Icons.mark_email_unread_rounded),
+          label: 'Inquiries',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.edit_note_rounded),
+          selectedIcon: Icon(Icons.edit_note_rounded),
+          label: 'Services',
+        ),
+      ],
+      UserRole.admin => const [
+        NavigationDestination(
+          icon: Icon(Icons.space_dashboard_outlined),
+          selectedIcon: Icon(Icons.space_dashboard_rounded),
+          label: 'Overview',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.people_outline_rounded),
+          selectedIcon: Icon(Icons.people_rounded),
+          label: 'Users',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.account_balance_outlined),
+          selectedIcon: Icon(Icons.account_balance_rounded),
+          label: 'Offices',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.history_rounded),
+          selectedIcon: Icon(Icons.history_rounded),
+          label: 'Activity',
+        ),
+      ],
+    };
+  }
+
+  void _selectRole(UserRole role) {
+    _controller.setRole(role);
+  }
+
+  void _refresh(VoidCallback update) => update();
+
+  void _showSnack(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
+  }
+
+  // Sample keyword matching demonstrates the concern-to-service flow offline.
+  void _findMatches() {
+    final concern = _concernController.text.trim();
+    if (concern.isEmpty) {
+      _showSnack('Tell us a little about what you need help with.');
+      return;
+    }
+
+    _controller.findConcernMatches(concern);
+  }
+
+  void _sendInquiry(MunicipalService service) {
+    _controller.submitInquiry(service);
+    _showSnack('Your question was sent to ${service.office}.');
+  }
+
+  void _showServiceDetails(MunicipalService service) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => DraggableScrollableSheet(
+        initialChildSize: 0.72,
+        minChildSize: 0.5,
+        maxChildSize: 0.92,
+        expand: false,
+        builder: (context, scrollController) => Container(
+          decoration: BoxDecoration(
+            color: _surfaceColor(context),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+          ),
+          child: ListView(
+            controller: scrollController,
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDCE3E9),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+              _ServiceIcon(service: service, size: 58),
+              const SizedBox(height: 16),
+              Text(
+                service.name,
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                service.description,
+                style: TextStyle(color: _mutedColor(context), height: 1.5),
+              ),
+              const SizedBox(height: 22),
+              _sectionTitle(context, 'What you may need'),
+              ...service.requirements.map((item) => _bullet(context, item)),
+              const SizedBox(height: 16),
+              _sectionTitle(context, 'How it works'),
+              ...service.procedure.asMap().entries.map(
+                (entry) => _numberedStep(context, entry.key + 1, entry.value),
+              ),
+              const SizedBox(height: 18),
+              _InfoLine(icon: Icons.apartment_outlined, label: service.office),
+              const SizedBox(height: 10),
+              _InfoLine(
+                icon: Icons.location_on_outlined,
+                label: service.location,
+              ),
+              const SizedBox(height: 10),
+              _InfoLine(icon: Icons.schedule_outlined, label: service.hours),
+              const SizedBox(height: 10),
+              _InfoLine(
+                icon: Icons.payments_outlined,
+                label: 'Sample fee: ${service.fee}',
+              ),
+              const SizedBox(height: 10),
+              _InfoLine(
+                icon: Icons.hourglass_bottom_rounded,
+                label: 'Sample processing time: ${service.processingTime}',
+              ),
+              if (service.announcement != null) ...[
+                const SizedBox(height: 14),
+                _NoticeBanner(message: service.announcement!),
+              ],
+              const SizedBox(height: 14),
+              _PrototypeDisclaimer(),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.pop(context);
+                  _controller.prepareServiceQuestion(service);
+                  _concernController.text = _lastConcern;
+                },
+                icon: const Icon(Icons.chat_outlined),
+                label: const Text('Ask about this service'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _replyToInquiry(ResidentInquiry inquiry) {
+    final controller = TextEditingController(text: inquiry.response ?? '');
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reply to resident'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              inquiry.subject,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              inquiry.message,
+              style: TextStyle(color: _mutedColor(dialogContext)),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: controller,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                hintText: 'Write a helpful response',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (controller.text.trim().isEmpty) return;
+              _controller.answerInquiry(inquiry, controller.text);
+              Navigator.pop(dialogContext);
+              _showSnack('Reply sent to ${inquiry.name}.');
+            },
+            child: const Text('Send reply'),
+          ),
+        ],
+      ),
+    ).then((_) => controller.dispose());
+  }
+
+  void _editService(MunicipalService service) {
+    final description = TextEditingController(text: service.description);
+    final requirements = TextEditingController(
+      text: service.requirements.join('\n'),
+    );
+    final procedure = TextEditingController(text: service.procedure.join('\n'));
+    final hours = TextEditingController(text: service.hours);
+    final fee = TextEditingController(text: service.fee);
+    final processingTime = TextEditingController(text: service.processingTime);
+    final announcement = TextEditingController(
+      text: service.announcement ?? '',
+    );
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Update ${service.name}'),
+        content: SizedBox(
+          width: 460,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: description,
+                  maxLines: 2,
+                  decoration: const InputDecoration(labelText: 'Summary'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: requirements,
+                  minLines: 3,
+                  maxLines: 5,
+                  decoration: const InputDecoration(
+                    labelText: 'Requirements (one per line)',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: procedure,
+                  minLines: 3,
+                  maxLines: 5,
+                  decoration: const InputDecoration(
+                    labelText: 'Procedure (one step per line)',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: hours,
+                  decoration: const InputDecoration(labelText: 'Office hours'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: fee,
+                  decoration: const InputDecoration(labelText: 'Fee note'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: processingTime,
+                  decoration: const InputDecoration(
+                    labelText: 'Processing-time note',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: announcement,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Service announcement (optional)',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final saved = _controller.updateService(
+                service: service,
+                description: description.text,
+                requirements: requirements.text,
+                procedure: procedure.text,
+                hours: hours.text,
+                fee: fee.text,
+                processingTime: processingTime.text,
+                announcement: announcement.text,
+              );
+              if (!saved) return;
+              Navigator.pop(dialogContext);
+              _showSnack('Service information updated.');
+            },
+            child: const Text('Save changes'),
+          ),
+        ],
+      ),
+    ).then((_) {
+      description.dispose();
+      requirements.dispose();
+      procedure.dispose();
+      hours.dispose();
+      fee.dispose();
+      processingTime.dispose();
+      announcement.dispose();
+    });
+  }
+
+  void _addAnnouncement() {
+    final title = TextEditingController();
+    final message = TextEditingController();
+    final office = TextEditingController(text: 'City Hall');
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Post an announcement'),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: title,
+                  decoration: const InputDecoration(labelText: 'Title'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: message,
+                  minLines: 3,
+                  maxLines: 5,
+                  decoration: const InputDecoration(labelText: 'Message'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: office,
+                  decoration: const InputDecoration(labelText: 'Office'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final saved = _controller.publishAnnouncement(
+                title: title.text,
+                message: message.text,
+                office: office.text,
+              );
+              if (!saved) return;
+              Navigator.pop(dialogContext);
+              _showSnack('Announcement published.');
+            },
+            child: const Text('Publish'),
+          ),
+        ],
+      ),
+    ).then((_) {
+      title.dispose();
+      message.dispose();
+      office.dispose();
+    });
+  }
+
+  void _showAdminAction(String title, String detail) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: Icon(
+          Icons.admin_panel_settings_outlined,
+          color: _brandColor(context),
+          size: 32,
+        ),
+        title: Text(title),
+        content: Text(detail),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _addOffice() {
+    final name = TextEditingController();
+    final location = TextEditingController(text: cabadbaranGovernmentCenter);
+    final hours = TextEditingController(
+      text: 'Sample only: weekdays, 8:00 AM–5:00 PM',
+    );
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Add municipal office'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: name,
+                decoration: const InputDecoration(labelText: 'Office name'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: location,
+                decoration: const InputDecoration(labelText: 'Location'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: hours,
+                decoration: const InputDecoration(labelText: 'Sample hours'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final added = _controller.addOffice(
+                name: name.text,
+                location: location.text,
+                hours: hours.text,
+              );
+              if (!added) return;
+              Navigator.pop(dialogContext);
+              _showSnack('Office added to the prototype.');
+            },
+            child: const Text('Add office'),
+          ),
+        ],
+      ),
+    ).then((_) {
+      name.dispose();
+      location.dispose();
+      hours.dispose();
+    });
+  }
+
+  void _addCategory() {
+    final category = TextEditingController();
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Add service category'),
+        content: TextField(
+          controller: category,
+          decoration: const InputDecoration(labelText: 'Category name'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (!_controller.addCategory(category.text)) return;
+              Navigator.pop(dialogContext);
+              _showSnack('Category added.');
+            },
+            child: const Text('Add category'),
+          ),
+        ],
+      ),
+    ).then((_) => category.dispose());
+  }
+
+  void _inviteStaff() {
+    final name = TextEditingController();
+    final office = TextEditingController(text: cabadbaranGovernmentCenter);
+    var role = UserRole.staff.label;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Add a user account'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: name,
+                decoration: const InputDecoration(labelText: 'Name'),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: role,
+                decoration: const InputDecoration(labelText: 'Role'),
+                items: UserRole.values
+                    .map(
+                      (userRole) => DropdownMenuItem(
+                        value: userRole.label,
+                        child: Text(userRole.label),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) role = value;
+                },
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: office,
+                decoration: const InputDecoration(
+                  labelText: 'Office or community',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (!_controller.addUser(
+                name: name.text,
+                role: role,
+                office: office.text,
+              )) {
+                return;
+              }
+              Navigator.pop(dialogContext);
+              _showSnack('User account added to the prototype.');
+            },
+            child: const Text('Add account'),
+          ),
+        ],
+      ),
+    ).then((_) {
+      name.dispose();
+      office.dispose();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) => LayoutBuilder(
+        builder: (context, constraints) => _buildScaffold(constraints.maxWidth),
+      ),
+    );
+  }
+
+  Widget _buildScaffold(double screenWidth) {
+    final useNavigationRail = screenWidth >= 840;
+    final compactHeader = screenWidth < 600;
+    final railDestinations = _destinations
+        .map(
+          (destination) => NavigationRailDestination(
+            icon: destination.icon,
+            selectedIcon: destination.selectedIcon,
+            label: Text(destination.label),
+          ),
+        )
+        .toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: compactHeader ? 12 : 20,
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.asset(
+                'assets/brand/munifind_logo.png',
+                width: compactHeader ? 30 : 42,
+                height: compactHeader ? 30 : 42,
+                fit: BoxFit.cover,
+                semanticLabel: 'MuniFind logo',
+              ),
+            ),
+            SizedBox(width: compactHeader ? 6 : 10),
+            Flexible(
+              child: Text(
+                'MuniFind: Municipal Service Finder',
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: compactHeader ? 14 : 17,
+                  letterSpacing: -0.3,
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            key: const Key('theme-mode-toggle'),
+            tooltip: widget.isDarkMode
+                ? 'Switch to light mode'
+                : 'Switch to dark mode',
+            onPressed: widget.onThemeToggle,
+            icon: Icon(
+              widget.isDarkMode
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined,
+            ),
+          ),
+          PopupMenuButton<UserRole>(
+            tooltip: 'Switch user role',
+            onSelected: _selectRole,
+            itemBuilder: (context) => UserRole.values
+                .map(
+                  (role) => PopupMenuItem<UserRole>(
+                    value: role,
+                    child: Row(
+                      children: [
+                        Icon(role.icon, size: 19, color: _brandColor(context)),
+                        const SizedBox(width: 10),
+                        Text(role.label),
+                        if (_role == role) ...[
+                          const Spacer(),
+                          Icon(
+                            Icons.check,
+                            size: 18,
+                            color: _brandColor(context),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                )
+                .toList(),
+            child: Container(
+              margin: EdgeInsets.only(right: compactHeader ? 8 : 16),
+              padding: EdgeInsets.symmetric(
+                horizontal: compactHeader ? 8 : 12,
+                vertical: 8,
+              ),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(_role.icon, size: 17, color: _brandColor(context)),
+                  if (!compactHeader) ...[
+                    const SizedBox(width: 7),
+                    Text(
+                      _role == UserRole.resident
+                          ? 'Resident'
+                          : _role == UserRole.staff
+                          ? 'Staff'
+                          : 'Admin',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 3),
+                  Icon(
+                    Icons.expand_more,
+                    size: 17,
+                    color: _mutedColor(context),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: useNavigationRail
+            ? Row(
+                children: [
+                  SizedBox(
+                    width: 88,
+                    child: NavigationRail(
+                      selectedIndex: _selectedTab,
+                      onDestinationSelected: _controller.selectTab,
+                      extended: false,
+                      labelType: NavigationRailLabelType.all,
+                      minWidth: 80,
+                      groupAlignment: -0.85,
+                      backgroundColor: Theme.of(context).colorScheme.surface,
+                      destinations: railDestinations,
+                    ),
+                  ),
+                  const VerticalDivider(width: 1),
+                  Expanded(
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: screenWidth >= 1200 ? 1440 : 1120,
+                        ),
+                        child: _buildCurrentPage(),
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1120),
+                  child: _buildCurrentPage(),
+                ),
+              ),
+      ),
+      bottomNavigationBar: useNavigationRail
+          ? null
+          : NavigationBar(
+              selectedIndex: _selectedTab,
+              onDestinationSelected: _controller.selectTab,
+              destinations: _destinations,
+            ),
+    );
+  }
+
+  Widget _buildCurrentPage() {
+    return switch (_role) {
+      UserRole.resident => switch (_selectedTab) {
+        0 => _residentHome(),
+        1 => _residentServices(),
+        2 => _residentDirections(),
+        3 => _residentAsk(),
+        _ => _residentUpdates(),
+      },
+      UserRole.staff => switch (_selectedTab) {
+        0 => _staffOverview(),
+        1 => _staffInquiries(),
+        _ => _staffServices(),
+      },
+      UserRole.admin => switch (_selectedTab) {
+        0 => _adminOverview(),
+        1 => _adminUsers(),
+        2 => _adminOffices(),
+        _ => _adminActivity(),
+      },
+    };
+  }
+}
