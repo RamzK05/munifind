@@ -4,7 +4,6 @@ import '../data/mock_data.dart';
 import '../models/municipal_service.dart';
 import '../models/resident_inquiry.dart';
 import '../models/user_role.dart';
-import '../services/concern_matcher_service.dart';
 
 /// In-memory app state shared by resident, staff, and administrator screens.
 class MuniFindController extends ChangeNotifier {
@@ -16,7 +15,6 @@ class MuniFindController extends ChangeNotifier {
       users = createMockUsers(),
       activity = createMockActivity();
 
-  final ConcernMatcherService _matcher = const ConcernMatcherService();
   final List<MunicipalService> services;
   final List<ResidentInquiry> inquiries;
   final List<MunicipalOffice> offices;
@@ -32,8 +30,6 @@ class MuniFindController extends ChangeNotifier {
   String officeSearchQuery = '';
   String selectedCategory = 'All';
   String? selectedDirectionsOfficeId;
-  String currentConcern = '';
-  List<ConcernMatch> concernMatches = [];
 
   List<String> get categories => {
     'All',
@@ -54,6 +50,9 @@ class MuniFindController extends ChangeNotifier {
           ) ||
           service.procedure.any(
             (item) => item.toLowerCase().contains(normalizedQuery),
+          ) ||
+          service.keywords.any(
+            (keyword) => keyword.toLowerCase().contains(normalizedQuery),
           );
       final matchesCategory =
           selectedCategory == 'All' || service.category == selectedCategory;
@@ -124,44 +123,6 @@ class MuniFindController extends ChangeNotifier {
       selectedDirectionsOfficeId = offices.first.id;
       notifyListeners();
     }
-  }
-
-  void findConcernMatches(String concern) {
-    currentConcern = concern.trim();
-    concernMatches = _matcher.match(currentConcern, services);
-    notifyListeners();
-  }
-
-  void prepareServiceQuestion(MunicipalService service) {
-    role = UserRole.resident;
-    selectedTab = 3;
-    currentConcern = 'I have a question about ${service.name.toLowerCase()}.';
-    concernMatches = [
-      ConcernMatch(service: service, score: 1, matchedTerms: const []),
-    ];
-    notifyListeners();
-  }
-
-  void submitInquiry(MunicipalService service) {
-    final concern = currentConcern.isEmpty
-        ? 'I would like information about this service.'
-        : currentConcern;
-    inquiries.insert(
-      0,
-      ResidentInquiry(
-        name: 'Alex Morgan',
-        subject: 'Question about ${service.name.toLowerCase()}',
-        service: service.name,
-        office: service.office,
-        message: concern,
-        date: 'Just now',
-      ),
-    );
-    _recordActivity(
-      'Resident inquiry submitted',
-      '${service.name} · routed to ${service.office}',
-    );
-    notifyListeners();
   }
 
   bool answerInquiry(ResidentInquiry inquiry, String response) {
@@ -247,7 +208,7 @@ class MuniFindController extends ChangeNotifier {
       UserAccount(
         name: trimmedName,
         role: role,
-        office: office.trim().isEmpty ? 'Cabadbaran City' : office.trim(),
+        office: office.trim().isEmpty ? 'Santiago' : office.trim(),
       ),
     );
     _recordActivity('User account added', '$trimmedName · $role');

@@ -11,21 +11,20 @@ class _MetricData {
 }
 
 class _ServiceIcon extends StatelessWidget {
-  const _ServiceIcon({required this.service, this.size = 46});
+  const _ServiceIcon({required this.service});
 
   final MunicipalService service;
-  final double size;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: size,
-      height: size,
+      width: 46,
+      height: 46,
       decoration: BoxDecoration(
         color: service.color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Icon(service.icon, color: service.color, size: size * 0.48),
+      child: Icon(service.icon, color: service.color, size: 22),
     );
   }
 }
@@ -79,32 +78,6 @@ class _InfoLine extends StatelessWidget {
   }
 }
 
-class _PrivacyNote extends StatelessWidget {
-  const _PrivacyNote();
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(Icons.lock_outline_rounded, color: _mutedColor(context), size: 16),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            'Please don’t include sensitive personal information. '
-            'Your question will be shared with the relevant municipal office.',
-            style: TextStyle(
-              color: _mutedColor(context),
-              fontSize: 11,
-              height: 1.45,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _PrototypeDisclaimer extends StatelessWidget {
   const _PrototypeDisclaimer();
 
@@ -113,8 +86,7 @@ class _PrototypeDisclaimer extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Text(
-        'Prototype sample only. Verify schedules, fees, and document checklists '
-        'with Cabadbaran City Hall’s official Citizen’s Charter.',
+        'Prototype sample only.',
         style: TextStyle(
           color: _mutedColor(context),
           fontSize: 11,

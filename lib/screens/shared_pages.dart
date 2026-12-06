@@ -79,12 +79,7 @@ extension _SharedPages on _MuniFindHomeState {
     );
   }
 
-  Widget _serviceCard(
-    MunicipalService service, {
-    bool staffMode = false,
-    bool showAskButton = false,
-    List<String> matchedTerms = const [],
-  }) {
+  Widget _serviceCard(MunicipalService service, {bool staffMode = false}) {
     return Material(
       color: _surfaceColor(context),
       borderRadius: BorderRadius.circular(18),
@@ -164,38 +159,6 @@ extension _SharedPages on _MuniFindHomeState {
               if (service.announcement != null) ...[
                 const SizedBox(height: 10),
                 _NoticeBanner(message: service.announcement!),
-              ],
-              if (matchedTerms.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                const Text(
-                  'Matched terms',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: matchedTerms
-                      .map(
-                        (term) =>
-                            _Tag(label: term, color: _brandColor(context)),
-                      )
-                      .toList(),
-                ),
-              ],
-              if (showAskButton) ...[
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _sendInquiry(service),
-                    icon: const Icon(Icons.send_outlined, size: 17),
-                    label: const Text('Send a question to this office'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _brandColor(context),
-                    ),
-                  ),
-                ),
               ],
             ],
           ),

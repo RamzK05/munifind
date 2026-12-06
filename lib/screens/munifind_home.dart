@@ -45,7 +45,6 @@ class _MuniFindHomeState extends State<MuniFindHome> {
   late final MuniFindController _controller;
   final _searchController = TextEditingController();
   final _officeSearchController = TextEditingController();
-  final _concernController = TextEditingController();
 
   UserRole get _role => _controller.role;
   int get _selectedTab => _controller.selectedTab;
@@ -55,9 +54,6 @@ class _MuniFindHomeState extends State<MuniFindHome> {
   set _category(String value) => _controller.setCategory(value);
   List<MunicipalService> get _services => _controller.services;
   List<ResidentInquiry> get _inquiries => _controller.inquiries;
-  List<MunicipalService> get _matches =>
-      _controller.concernMatches.map((match) => match.service).toList();
-  String get _lastConcern => _controller.currentConcern;
   List<String> get _categories => _controller.categories;
   List<MunicipalService> get _visibleServices => _controller.visibleServices;
 
@@ -72,7 +68,6 @@ class _MuniFindHomeState extends State<MuniFindHome> {
     _controller.dispose();
     _searchController.dispose();
     _officeSearchController.dispose();
-    _concernController.dispose();
     super.dispose();
   }
 
@@ -102,12 +97,6 @@ class _MuniFindHomeState extends State<MuniFindHome> {
           icon: Icon(Icons.directions_outlined),
           selectedIcon: Icon(Icons.directions_rounded),
           label: 'Directions',
-        ),
-        NavigationDestination(
-          key: Key('nav-ask'),
-          icon: Icon(Icons.chat_bubble_outline),
-          selectedIcon: Icon(Icons.chat_bubble_rounded),
-          label: 'Ask Muni',
         ),
         NavigationDestination(
           key: Key('nav-updates'),
@@ -173,155 +162,37 @@ class _MuniFindHomeState extends State<MuniFindHome> {
       );
   }
 
-  // Sample keyword matching demonstrates the concern-to-service flow offline.
-  void _findMatches() {
-    final concern = _concernController.text.trim();
-    if (concern.isEmpty) {
-      _showSnack('Tell us a little about what you need help with.');
-      return;
-    }
-
-    _controller.findConcernMatches(concern);
-  }
-
-  void _sendInquiry(MunicipalService service) {
-    _controller.submitInquiry(service);
-    _showSnack('Your question was sent to ${service.office}.');
-  }
-
   void _showServiceDetails(MunicipalService service) {
+    final office = _responsibleOffice(service);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => ListenableBuilder(
-        listenable: _controller,
-        builder: (context, _) {
-          final checkedCount = service.requirements
-              .where(
-                (item) => _controller.isRequirementChecked(service.id, item),
-              )
-              .length;
-          return DraggableScrollableSheet(
-            initialChildSize: 0.72,
-            minChildSize: 0.5,
-            maxChildSize: 0.92,
-            expand: false,
-            builder: (context, scrollController) => Material(
-              color: _surfaceColor(context),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-              clipBehavior: Clip.antiAlias,
-              child: ListView(
-                controller: scrollController,
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-                children: [
-                  Center(
-                    child: Container(
-                      width: 42,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFDCE3E9),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  _ServiceIcon(service: service, size: 58),
-                  const SizedBox(height: 16),
-                  Text(
-                    service.name,
-                    style: Theme.of(context).textTheme.headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    service.description,
-                    style: TextStyle(color: _mutedColor(context), height: 1.5),
-                  ),
-                  const SizedBox(height: 22),
-                  _sectionTitle(context, 'What you may need'),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      '$checkedCount of ${service.requirements.length} items checked',
-                      key: Key('requirements-progress-${service.id}'),
-                      style: TextStyle(
-                        color: _mutedColor(context),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                  ...service.requirements.asMap().entries.map(
-                    (entry) => CheckboxListTile(
-                      key: Key('requirement-check-${service.id}-${entry.key}'),
-                      value: _controller.isRequirementChecked(
-                        service.id,
-                        entry.value,
-                      ),
-                      onChanged: (_) => _controller.toggleRequirement(
-                        service.id,
-                        entry.value,
-                      ),
-                      title: Text(entry.value),
-                      controlAffinity: ListTileControlAffinity.leading,
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _sectionTitle(context, 'How it works'),
-                  ...service.procedure.asMap().entries.map(
-                    (entry) =>
-                        _numberedStep(context, entry.key + 1, entry.value),
-                  ),
-                  const SizedBox(height: 18),
-                  _InfoLine(
-                    icon: Icons.apartment_outlined,
-                    label: service.office,
-                  ),
-                  const SizedBox(height: 10),
-                  _InfoLine(
-                    icon: Icons.location_on_outlined,
-                    label: service.location,
-                  ),
-                  const SizedBox(height: 10),
-                  _InfoLine(
-                    icon: Icons.schedule_outlined,
-                    label: service.hours,
-                  ),
-                  const SizedBox(height: 10),
-                  _InfoLine(
-                    icon: Icons.payments_outlined,
-                    label: 'Sample fee: ${service.fee}',
-                  ),
-                  const SizedBox(height: 10),
-                  _InfoLine(
-                    icon: Icons.hourglass_bottom_rounded,
-                    label: 'Sample processing time: ${service.processingTime}',
-                  ),
-                  if (service.announcement != null) ...[
-                    const SizedBox(height: 14),
-                    _NoticeBanner(message: service.announcement!),
-                  ],
-                  const SizedBox(height: 14),
-                  const _PrototypeDisclaimer(),
-                  const SizedBox(height: 20),
-                  FilledButton.icon(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      _controller.prepareServiceQuestion(service);
-                      _concernController.text = _lastConcern;
-                    },
-                    icon: const Icon(Icons.chat_outlined),
-                    label: const Text('Ask about this service'),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
+      builder: (_) => _ServiceDetailsSheet(
+        service: service,
+        controller: _controller,
+        onViewOfficeDirectory: office == null
+            ? null
+            : () {
+                _officeSearchController.text = office.name;
+                _controller.setOfficeSearchQuery(office.name);
+                _controller.selectTab(2);
+              },
+        onShowDirections: office == null
+            ? null
+            : () {
+                _controller.selectDirectionsOffice(office.id);
+                _controller.selectTab(3);
+              },
       ),
     );
+  }
+
+  MunicipalOffice? _responsibleOffice(MunicipalService service) {
+    for (final office in _controller.offices) {
+      if (office.name == service.office) return office;
+    }
+    return null;
   }
 
   void _replyToInquiry(ResidentInquiry inquiry) {
@@ -568,7 +439,7 @@ class _MuniFindHomeState extends State<MuniFindHome> {
     showDialog<void>(
       context: context,
       builder: (_) => _OfficeEditorDialog(
-        initialLocation: cabadbaranGovernmentCenter,
+        initialLocation: santiagoGovernmentCenter,
         initialHours: 'Sample only: weekdays, 8:00 AM–5:00 PM',
         onSave:
             ({
@@ -659,7 +530,7 @@ class _MuniFindHomeState extends State<MuniFindHome> {
 
   void _inviteStaff() {
     final name = TextEditingController();
-    final office = TextEditingController(text: cabadbaranGovernmentCenter);
+    final office = TextEditingController(text: santiagoGovernmentCenter);
     var role = UserRole.staff.label;
     showDialog<void>(
       context: context,
@@ -914,7 +785,6 @@ class _MuniFindHomeState extends State<MuniFindHome> {
         1 => _residentServices(),
         2 => _residentOffices(),
         3 => _residentDirections(),
-        4 => _residentAsk(),
         _ => _residentUpdates(),
       },
       UserRole.staff => switch (_selectedTab) {
@@ -1060,6 +930,336 @@ class _OfficeEditorDialogState extends State<_OfficeEditorDialog> {
           child: Text(editing ? 'Save changes' : 'Add office'),
         ),
       ],
+    );
+  }
+}
+
+class _ServiceDetailsSheet extends StatelessWidget {
+  const _ServiceDetailsSheet({
+    required this.service,
+    required this.controller,
+    required this.onViewOfficeDirectory,
+    required this.onShowDirections,
+  });
+
+  final MunicipalService service;
+  final MuniFindController controller;
+  final VoidCallback? onViewOfficeDirectory;
+  final VoidCallback? onShowDirections;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final checkedCount = service.requirements
+            .where((item) => controller.isRequirementChecked(service.id, item))
+            .length;
+        return DraggableScrollableSheet(
+          initialChildSize: 0.92,
+          minChildSize: 0.6,
+          maxChildSize: 0.96,
+          expand: false,
+          builder: (context, scrollController) => Material(
+            color: _surfaceColor(context),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+            clipBehavior: Clip.antiAlias,
+            child: ListView(
+              controller: scrollController,
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDCE3E9),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    _Tag(label: service.category, color: _brandColor(context)),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: 'Close service details',
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                Text(
+                  service.name,
+                  style: Theme.of(context).textTheme.headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  service.description,
+                  style: TextStyle(color: _mutedColor(context), height: 1.5),
+                ),
+                const SizedBox(height: 16),
+                const _NoticeBanner(
+                  message: 'Reminder: these requirements and steps are illustrative. Confirm current information with the responsible office before your visit.',
+                ),
+                const SizedBox(height: 18),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final requirementsCard = _requirementsCard(
+                      context,
+                      checkedCount,
+                    );
+                    final stepsCard = _stepsCard(context);
+                    final officeCard = _responsibleOfficeCard(context);
+                    final mainColumn = Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        requirementsCard,
+                        const SizedBox(height: 16),
+                        stepsCard,
+                      ],
+                    );
+                    if (constraints.maxWidth >= 840) {
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 2, child: mainColumn),
+                          const SizedBox(width: 20),
+                          Expanded(child: officeCard),
+                        ],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        requirementsCard,
+                        const SizedBox(height: 16),
+                        stepsCard,
+                        const SizedBox(height: 16),
+                        officeCard,
+                      ],
+                    );
+                  },
+                ),
+                if (service.announcement != null) ...[
+                  const SizedBox(height: 16),
+                  _NoticeBanner(message: service.announcement!),
+                ],
+                const SizedBox(height: 10),
+                const _PrototypeDisclaimer(),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _requirementsCard(BuildContext context, int checkedCount) {
+    return _detailCard(
+      context,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Requirements',
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+              Text(
+                '${service.requirements.length} items · $checkedCount checked',
+                key: Key('requirements-progress-${service.id}'),
+                style: TextStyle(color: _mutedColor(context), fontSize: 12),
+              ),
+            ],
+          ),
+          const SizedBox(height: 13),
+          ...service.requirements.asMap().entries.map((entry) {
+            final checked = controller.isRequirementChecked(
+              service.id,
+              entry.value,
+            );
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: _brandColor(context)
+                    .withValues(alpha: checked ? 0.13 : 0.07),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(
+                    color: _brandColor(context).withValues(alpha: 0.12),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 12,
+                        backgroundColor: _brandColor(context)
+                            .withValues(alpha: 0.12),
+                        child: Text(
+                          '${entry.key + 1}',
+                          style: TextStyle(
+                            color: _brandColor(context),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          entry.value,
+                          style: TextStyle(
+                            color: checked
+                                ? _mutedColor(context)
+                                : _inkColor(context),
+                            fontSize: 13,
+                            decoration: checked
+                                ? TextDecoration.lineThrough
+                                : TextDecoration.none,
+                          ),
+                        ),
+                      ),
+                      Checkbox(
+                        key: Key(
+                          'requirement-check-${service.id}-${entry.key}',
+                        ),
+                        value: checked,
+                        onChanged: (_) => controller.toggleRequirement(
+                          service.id,
+                          entry.value,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _stepsCard(BuildContext context) {
+    return _detailCard(
+      context,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Steps',
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          ...service.procedure.asMap().entries.map(
+            (entry) => _numberedStep(context, entry.key + 1, entry.value),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _responsibleOfficeCard(BuildContext context) {
+    return _detailCard(
+      context,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Responsible office',
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.apartment_outlined,
+                color: _brandColor(context),
+                size: 19,
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  service.office,
+                  style: const TextStyle(fontSize: 14, height: 1.45),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const _InfoLine(
+            icon: Icons.location_on_outlined,
+            label: 'Location not yet verified',
+          ),
+          const SizedBox(height: 8),
+          _InfoLine(
+            icon: Icons.schedule_outlined,
+            label: 'Processing time: ${service.processingTime}',
+          ),
+          const SizedBox(height: 14),
+          OutlinedButton(
+            key: Key('service-office-directory-${service.id}'),
+            onPressed: onViewOfficeDirectory == null
+                ? null
+                : () {
+                    Navigator.pop(context);
+                    onViewOfficeDirectory!();
+                  },
+            child: const SizedBox(
+              width: double.infinity,
+              child: Center(child: Text('View office in directory')),
+            ),
+          ),
+          const SizedBox(height: 8),
+          FilledButton(
+            key: Key('service-office-directions-${service.id}'),
+            onPressed: onShowDirections == null
+                ? null
+                : () {
+                    Navigator.pop(context);
+                    onShowDirections!();
+                  },
+            child: const SizedBox(
+              width: double.infinity,
+              child: Center(child: Text('Show directions')),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _detailCard(BuildContext context, Widget child) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _surfaceColor(context),
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: _borderColor(context)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.035),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: child,
     );
   }
 }

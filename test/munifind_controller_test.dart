@@ -3,30 +3,23 @@ import 'package:munifind/models/user_role.dart';
 import 'package:munifind/state/munifind_controller.dart';
 
 void main() {
-  test('matches and routes a resident inquiry to its office', () {
+  test('staff can answer a seeded resident inquiry', () {
     final controller = MuniFindController();
     var notifications = 0;
     controller.addListener(() => notifications++);
 
-    controller.findConcernMatches('I need a cedula');
-    final match = controller.concernMatches.first;
-    expect(match.service.name, 'Community Tax Certificate (Cedula)');
-    expect(match.service.office, 'Office of the City Treasurer');
-    expect(match.matchedTerms, contains('cedula'));
-
-    controller.submitInquiry(match.service);
-    final inquiry = controller.inquiries.first;
-    expect(inquiry.office, match.service.office);
-    expect(inquiry.message, 'I need a cedula');
-    expect(controller.openInquiryCount, 3);
+    final inquiry = controller.inquiries.firstWhere(
+      (item) => item.status != 'Answered',
+    );
+    final initialOpenInquiryCount = controller.openInquiryCount;
 
     expect(
       controller.answerInquiry(inquiry, 'Please visit the Treasurer.'),
       isTrue,
     );
     expect(inquiry.status, 'Answered');
-    expect(controller.openInquiryCount, 2);
-    expect(notifications, greaterThanOrEqualTo(3));
+    expect(controller.openInquiryCount, initialOpenInquiryCount - 1);
+    expect(notifications, 1);
     expect(controller.activity.first.title, 'Inquiry answered');
 
     controller.dispose();

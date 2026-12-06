@@ -1,6 +1,6 @@
 # MuniFind: Municipal Service Finder
 
-MuniFind is a Flutter prototype for helping Cabadbaran City residents find
+MuniFind is a Flutter prototype for helping Santiago residents find
 municipal services, office information, and sample directions.
 
 ## Features
@@ -9,10 +9,13 @@ municipal services, office information, and sample directions.
 - Browse municipal offices and search their sample locations and hours.
 - View office phone and email when an administrator has entered them; missing
   contacts are explicitly shown as not provided.
-- Use sample directions, submit service inquiries, and switch between resident,
-  staff, and administrator views.
+- Use sample directions and switch between resident, staff, and administrator
+  views. Staff can review and respond to sample inquiry records.
 - Adapt the interface to mobile, tablet, and desktop layouts, with light and
   dark themes.
+
+MuniFind uses direct service and keyword search; it does not use AI concern
+matching.
 
 ## Prototype data
 

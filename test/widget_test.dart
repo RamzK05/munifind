@@ -32,6 +32,17 @@ void main() {
     );
   });
 
+  testWidgets('resident home no longer offers Ask Muni', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MuniFindApp());
+
+    expect(find.byKey(const Key('nav-ask')), findsNothing);
+    expect(find.byKey(const Key('open-concern-matcher')), findsNothing);
+    expect(find.byKey(const Key('concern-input')), findsNothing);
+    expect(find.text('Ask Muni'), findsNothing);
+  });
+
   testWidgets('navigation adapts from phone to tablet and desktop layouts', (
     WidgetTester tester,
   ) async {
@@ -63,6 +74,8 @@ void main() {
   testWidgets('resident can check and retain service checklist items', (
     WidgetTester tester,
   ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(390, 844));
     await tester.pumpWidget(const MuniFindApp());
 
     await tester.tap(find.byKey(const Key('nav-services')));
@@ -72,21 +85,61 @@ void main() {
     await tester.tap(service);
     await tester.pumpAndSettle();
 
+    expect(find.text('Requirements'), findsOneWidget);
+    expect(find.text('Steps'), findsOneWidget);
+    expect(find.text('Responsible office'), findsOneWidget);
+    expect(find.text('Ask about this service'), findsNothing);
+    expect(find.text('Location not yet verified'), findsOneWidget);
+    expect(
+      find.byKey(const Key('service-office-directory-lcr-birth-record')),
+      findsOneWidget,
+    );
+
     final requirement = find.byKey(
       const Key('requirement-check-lcr-birth-record-0'),
     );
     await tester.ensureVisible(requirement);
-    expect(tester.widget<CheckboxListTile>(requirement).value, isFalse);
+    expect(tester.widget<Checkbox>(requirement).value, isFalse);
     await tester.tap(requirement);
     await tester.pumpAndSettle();
-    expect(tester.widget<CheckboxListTile>(requirement).value, isTrue);
+    expect(tester.widget<Checkbox>(requirement).value, isTrue);
 
     Navigator.of(tester.element(requirement)).pop();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Birth certificate and registration').first);
     await tester.pumpAndSettle();
 
-    expect(tester.widget<CheckboxListTile>(requirement).value, isTrue);
+    expect(tester.widget<Checkbox>(requirement).value, isTrue);
+    expect(find.text('View office in directory'), findsOneWidget);
+    expect(find.text('Show directions'), findsOneWidget);
+
+    Navigator.of(tester.element(requirement)).pop();
+    await tester.pumpAndSettle();
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    await tester.pumpAndSettle();
+    final desktopService = find
+        .text('Birth certificate and registration')
+        .first;
+    await tester.ensureVisible(desktopService);
+    await tester.tap(desktopService);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<Checkbox>(requirement).value, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('resident can search for marriage service in Bisaya', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MuniFindApp());
+
+    await tester.tap(find.byKey(const Key('nav-services')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('services-search')), 'kasal');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Marriage certificate and registration'), findsOneWidget);
+    expect(find.text('Birth certificate and registration'), findsNothing);
   });
 
   testWidgets('resident can find an office and open its sample directions', (
@@ -102,12 +155,12 @@ void main() {
 
     await tester.enterText(
       find.byKey(const Key('office-directory-search')),
-      'Office of the City Treasurer',
+      'Office of the Municipal Treasurer',
     );
     await tester.pumpAndSettle();
-    expect(find.text('Office of the City Treasurer'), findsWidgets);
+    expect(find.text('Office of the Municipal Treasurer'), findsWidgets);
     expect(
-      find.text('Office of the Local Civil Registrar (LCR)'),
+      find.text('Office of the Municipal Civil Registrar (MCR)'),
       findsNothing,
     );
 
@@ -118,7 +171,7 @@ void main() {
     await tester.tap(directionsButton);
     await tester.pumpAndSettle();
     expect(find.text('How to Get Assistance'), findsOneWidget);
-    expect(find.text('Office of the City Treasurer'), findsWidgets);
+    expect(find.text('Office of the Municipal Treasurer'), findsWidgets);
   });
 
   testWidgets('administrator can edit office contacts for residents', (
@@ -159,7 +212,7 @@ void main() {
     expect(find.text('Email: lcr@example.test'), findsOneWidget);
   });
 
-  testWidgets('resident can submit a Cabadbaran service inquiry', (
+  testWidgets('resident can view sample directions and switch to staff', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const MuniFindApp());
@@ -169,7 +222,7 @@ void main() {
       find.text('Find the right municipal service,\noffice, and requirements.'),
       findsOneWidget,
     );
-    expect(find.text('Cabadbaran City'), findsOneWidget);
+    expect(find.text('Santiago'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('nav-directions')));
     await tester.pumpAndSettle();
@@ -182,7 +235,7 @@ void main() {
     await tester.tap(find.byKey(const Key('office-room-bplo')));
     await tester.pumpAndSettle();
     expect(
-      find.text('Business Permits & Licensing Office (BPLO)'),
+      find.text('Municipal Business Permits and Licensing Office (BPLO)'),
       findsWidgets,
     );
     expect(find.text('Sample Room 2'), findsOneWidget);
@@ -191,31 +244,6 @@ void main() {
       findsNothing,
     );
     expect(find.text('How to get there'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('nav-ask')));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(
-      find.byKey(const Key('concern-input')),
-      'I need a cedula for local use',
-    );
-    await tester.tap(find.byKey(const Key('find-matches')));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Recommended for you'), findsOneWidget);
-    expect(find.text('Community Tax Certificate (Cedula)'), findsOneWidget);
-    expect(find.text('cedula'), findsOneWidget);
-
-    await tester.ensureVisible(find.text('Send a question to this office'));
-    await tester.tap(find.text('Send a question to this office'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('nav-updates')));
-    await tester.pumpAndSettle();
-
-    expect(
-      find.text('Question about community tax certificate (cedula)'),
-      findsOneWidget,
-    );
 
     await tester.tap(find.byTooltip('Switch user role'));
     await tester.pumpAndSettle();

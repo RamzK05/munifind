@@ -1,6 +1,6 @@
 part of 'munifind_home.dart';
 
-// Resident screens cover discovery, service details, and question tracking.
+// Resident screens cover service discovery, office details, and updates.
 extension _ResidentPages on _MuniFindHomeState {
   Widget _residentHome() {
     return _page(
@@ -18,7 +18,7 @@ extension _ResidentPages on _MuniFindHomeState {
                 color: _brandColor(context),
               ),
               Text(
-                'Cabadbaran City',
+                'Santiago',
                 style: TextStyle(fontSize: 13, color: _mutedColor(context)),
               ),
               Text(
@@ -177,40 +177,6 @@ extension _ResidentPages on _MuniFindHomeState {
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                InkWell(
-                  key: const Key('open-concern-matcher'),
-                  onTap: () => _refresh(() => _selectedTab = 4),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.auto_awesome,
-                          color: Color(0xFF9DE0D5),
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Text(
-                            'Not sure where to start? Describe your concern',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          color: Colors.white70,
-                          size: 14,
-                        ),
-                      ],
                     ),
                   ),
                 ),
@@ -847,113 +813,6 @@ extension _ResidentPages on _MuniFindHomeState {
               style: const TextStyle(fontSize: 12, height: 1.4),
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _residentAsk() {
-    return _page(
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _pageHeading(
-            'How can we help?',
-            'Tell us what’s going on. We’ll point you to the right city service.',
-          ),
-          const SizedBox(height: 20),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: _brandColor(context).withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFD7ECE8)),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.auto_awesome, color: _brandColor(context)),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Concern matching gives you a helpful starting point. '
-                    'You can review the suggested services before contacting an office.',
-                    style: TextStyle(
-                      color: _inkColor(context),
-                      height: 1.45,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-          TextField(
-            key: const Key('concern-input'),
-            controller: _concernController,
-            minLines: 4,
-            maxLines: 6,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              hintText: 'For example: “A water pipe is leaking near my home…”',
-              alignLabelWithHint: true,
-              contentPadding: EdgeInsets.all(16),
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              key: const Key('find-matches'),
-              onPressed: _findMatches,
-              icon: const Icon(Icons.auto_awesome, size: 19),
-              label: const Text('Find my service'),
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 15),
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          if (_matches.isNotEmpty) ...[
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Recommended for you',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                  ),
-                ),
-                _Tag(
-                  label: 'Based on your concern',
-                  color: _brandColor(context),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Your description: “$_lastConcern”',
-              style: TextStyle(color: _mutedColor(context), fontSize: 13),
-            ),
-            const SizedBox(height: 14),
-            ..._controller.concernMatches.map(
-              (match) => Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _serviceCard(
-                  match.service,
-                  showAskButton: true,
-                  matchedTerms: match.matchedTerms,
-                ),
-              ),
-            ),
-          ] else
-            _emptyState(
-              Icons.lightbulb_outline_rounded,
-              'Helpful matches start here',
-              'Describe your concern above to see relevant services and next steps.',
-            ),
-          const SizedBox(height: 20),
-          const _PrivacyNote(),
         ],
       ),
     );
